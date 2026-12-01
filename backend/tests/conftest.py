@@ -22,3 +22,13 @@ def client() -> TestClient:
 def store():
     from app.store import store as _store
     return _store
+
+
+@pytest.fixture(autouse=True)
+def _reset_store():
+    """内存仓库在进程内共享：每个用例前后都恢复到示例数据，避免用例互相污染。"""
+    from app.store import store as _store
+
+    _store.reset_all()
+    yield
+    _store.reset_all()

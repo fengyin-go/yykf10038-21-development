@@ -71,6 +71,55 @@ npm run dev
 | 疫病监测 | `disease` | 监测记录 | 监测物种、疑似症状、样本送检 |
 | 植被恢复 | `restoration` | 恢复记录 | 恢复区域、恢复面积、种植物种 |
 
+## 适种筛选与留用协同（植被恢复 ⇄ 种质保存）
+
+植被恢复补种不再直接翻种质清单：施工队先按坡向、面积、作业期登记**适种筛选凭单**，
+凭单保留原始条件；再按原条件检索候补种质批次，翻页查看、记录实际选择，
+最后向种质库提交**留用申请**。同一批候补种质只有一份，签出时只允许一笔申请实际占用。
+
+页面：前端导航「适种筛选与留用」（`/supply`），后端前缀 `/api/supply`。
+
+关键规则：
+
+- 凭单的 `原始条件`、`条件版本`不作改写；每次检索都从原条件出发，
+  批次后续被签出、冻结只影响排序结果和候选范围，不会丢掉原条件。
+- 检索结果按「首选 / 备选 / 候补」标注搜索顺序：第一页第一条为**首选**；
+  适种但排序靠后的为**备选**；坡向、面积或作业期不满足的为**候补**并给出原因。
+  首选对缓坡地块同样有效，备选可用于第一块缓坡；陡坡地块本周刚开工，
+  作业期从开工日起算，只覆盖 12 月中旬起的批次只能做候补。
+- 候选里每个批次都带 `适种结论` 与 `不适原因`；施工队可对不适用批次**说明原因**，
+  登记后该批次在凭单内不能作为实际选择、不能办理留用、不能进入正式补种。
+- 留用申请可多笔排队：受理（`accept`）只登记排队序号，不占用批次；
+  签出（`issue`）在锁内重新核验凭单原条件与批次状态，只有第一笔通过核验的申请能实际占用，
+  其余转为**候补**，可改选备选批次（`replace`）或等补货。
+- 种质保存可用 `GET /api/supply/reservations/{id}/verify` 按凭单核验留用，只读不改状态。
+- 植被恢复通过 `POST /api/supply/restoration-adjustments` 按实际签出的批次办理补种调整，
+  补种批次、凭单编号和原筛选条件一起写回恢复记录，可随时找回。
+
+主要接口：
+
+| 方法 | 路径 | 用途 |
+| --- | --- | --- |
+| GET | `/api/supply/batches` | 候补种质批次清单 |
+| GET | `/api/supply/batches/{id}/availability` | 核对批次实际占用与排队情况 |
+| POST | `/api/supply/vouchers` | 登记适种筛选凭单 |
+| GET | `/api/supply/vouchers/{id}/search?page=&size=` | 按原条件检索并翻页留痕 |
+| POST | `/api/supply/vouchers/{id}/choice` | 记录实际选择 |
+| POST | `/api/supply/vouchers/{id}/unfit` | 登记不适用原因 |
+| GET | `/api/supply/vouchers/{id}/trace` | 原条件、翻页、已看批次、实际选择、留用进展 |
+| GET | `/api/supply/vouchers/{id}/options` | 按原条件找首选/备选/候补替代批次 |
+| POST | `/api/supply/reservations` | 提交留用申请 |
+| POST | `/api/supply/reservations/{id}/accept` | 种质库受理（排队，不占用） |
+| POST | `/api/supply/reservations/{id}/issue` | 种质库签出（唯一占用） |
+| GET | `/api/supply/reservations/{id}/verify` | 按凭单核验本次留用 |
+| POST | `/api/supply/reservations/{id}/replace` | 候补后改选备选批次 |
+| GET | `/api/supply/vouchers/{id}/restoration-plan` | 植被恢复核对实际获准批次 |
+| POST | `/api/supply/restoration-adjustments` | 按获准批次办理补种调整 |
+| GET | `/api/supply/dashboard` | 适配筛选与留用协同看板 |
+
+协同数据（`seed_batch`、`seed_fit_voucher`、`seed_reservation`）放在
+`backend/app/supply_data.py`，由 `Store` 作为内部表加载，不计入 20 个基础业务模块。
+
 ## 约定
 
 - 全部模块共享`frontend/src/views/WorkbenchView.vue|tsx`和一套资源路由。

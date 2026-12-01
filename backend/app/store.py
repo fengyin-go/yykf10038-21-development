@@ -8,16 +8,35 @@ from __future__ import annotations
 from typing import Any
 
 from app.seed import SEED_ROWS
+from app.supply_data import SUPPLY_SEED_ROWS
 
 
 class Store:
     def __init__(self) -> None:
-        self._tables: dict[str, list[dict[str, Any]]] = {
-            name: [dict(row) for row in rows] for name, rows in SEED_ROWS.items()
-        }
+        self._tables: dict[str, list[dict[str, Any]]] = {}
+        self._aux_tables: dict[str, list[dict[str, Any]]] = {}
+        self.reset_all()
 
     def module_names(self) -> list[str]:
         return sorted(self._tables)
+
+    def aux_rows(self, name: str) -> list[dict[str, Any]]:
+        """内部协同表：批次、凭单、留用申请，供跨模块业务编排读写。"""
+        return self._aux_tables.setdefault(name, [])
+
+    def reset_aux(self) -> None:
+        """恢复协同表到示例数据，测试之间共享同一个 store 时使用。"""
+        self._aux_tables = {
+            name: [_deep_copy(row) for row in rows]
+            for name, rows in SUPPLY_SEED_ROWS.items()
+        }
+
+    def reset_all(self) -> None:
+        """恢复全部示例数据：主业务表按基础种子，协同表额外加载适种与留用数据。"""
+        self._tables = {
+            name: [_deep_copy(row) for row in rows] for name, rows in SEED_ROWS.items()
+        }
+        self.reset_aux()
 
     def rows(self, module: str) -> list[dict[str, Any]]:
         return self._tables.setdefault(module, [])
@@ -86,6 +105,15 @@ class Store:
             {"label": "异常量", "value": sum(int(item["abnormal"]) for item in modules)},
         ]
         return {"cards": cards, "modules": modules}
+
+
+def _deep_copy(value: Any) -> Any:
+    """协同表里含有嵌套条件与查看记录，复制时不能只拷一层。"""
+    if isinstance(value, dict):
+        return {key: _deep_copy(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_deep_copy(item) for item in value]
+    return value
 
 
 store = Store()

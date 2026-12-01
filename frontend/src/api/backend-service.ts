@@ -85,3 +85,116 @@ export async function loadReportSummary(reportId: number): Promise<any> {
   if (!response.ok) throw new Error('报告汇总加载失败')
   return await response.json()
 }
+
+// --- 适种筛选与留用 ---
+
+async function supplyJson(path: string, init?: RequestInit): Promise<any> {
+  const response = await request(`/api/supply${path}`, init)
+  const payload = await response.json()
+  if (!response.ok) throw new Error(payload.detail ?? payload.message ?? '适种筛选接口返回异常')
+  return payload
+}
+
+export async function loadSupplyDashboard(): Promise<any> {
+  return await supplyJson('/dashboard')
+}
+
+export async function loadBatches(): Promise<any> {
+  return await supplyJson('/batches?size=200')
+}
+
+export async function loadVouchers(filters: Record<string, string> = {}): Promise<any> {
+  const query = new URLSearchParams(filters).toString()
+  return await supplyJson(`/vouchers?${query}`)
+}
+
+export async function createSupplyVoucher(values: Record<string, string | number>): Promise<any> {
+  return await supplyJson('/vouchers', { method: 'POST', body: JSON.stringify({ values }) })
+}
+
+export async function searchVoucherBatches(
+  voucherId: number,
+  page: number,
+  size: number,
+): Promise<any> {
+  return await supplyJson(`/vouchers/${voucherId}/search?page=${page}&size=${size}`)
+}
+
+export async function traceVoucher(voucherId: number): Promise<any> {
+  return await supplyJson(`/vouchers/${voucherId}/trace`)
+}
+
+export async function loadVoucherOptions(voucherId: number, excludeBatchId?: number): Promise<any> {
+  const suffix = excludeBatchId ? `?exclude_batch_id=${excludeBatchId}` : ''
+  return await supplyJson(`/vouchers/${voucherId}/options${suffix}`)
+}
+
+export async function chooseBatch(voucherId: number, batchId: number): Promise<any> {
+  return await supplyJson(`/vouchers/${voucherId}/choice`, {
+    method: 'POST',
+    body: JSON.stringify({ batch_id: batchId }),
+  })
+}
+
+export async function markBatchUnfit(
+  voucherId: number,
+  batchId: number,
+  reason: string,
+): Promise<any> {
+  return await supplyJson(`/vouchers/${voucherId}/unfit`, {
+    method: 'POST',
+    body: JSON.stringify({ batch_id: batchId, reason }),
+  })
+}
+
+export async function loadReservations(voucherId: number): Promise<any> {
+  return await supplyJson(`/reservations?voucher_id=${voucherId}`)
+}
+
+export async function requestReservation(
+  voucherId: number,
+  batchId: number,
+  reason: string,
+): Promise<any> {
+  return await supplyJson('/reservations', {
+    method: 'POST',
+    body: JSON.stringify({ voucher_id: voucherId, batch_id: batchId, reason }),
+  })
+}
+
+export async function acceptReservation(reservationId: number): Promise<any> {
+  return await supplyJson(`/reservations/${reservationId}/accept`, { method: 'POST' })
+}
+
+export async function verifyReservation(reservationId: number): Promise<any> {
+  return await supplyJson(`/reservations/${reservationId}/verify`)
+}
+
+export async function issueReservation(reservationId: number): Promise<any> {
+  return await supplyJson(`/reservations/${reservationId}/issue`, { method: 'POST' })
+}
+
+export async function replaceReservation(reservationId: number, batchId: number): Promise<any> {
+  return await supplyJson(`/reservations/${reservationId}/replace`, {
+    method: 'POST',
+    body: JSON.stringify({ batch_id: batchId }),
+  })
+}
+
+export async function loadBatchAvailability(batchId: number): Promise<any> {
+  return await supplyJson(`/batches/${batchId}/availability`)
+}
+
+export async function loadRestorationPlan(voucherId: number): Promise<any> {
+  return await supplyJson(`/vouchers/${voucherId}/restoration-plan`)
+}
+
+export async function applyRestorationAdjustment(
+  voucherId: number,
+  restorationId: number,
+): Promise<any> {
+  return await supplyJson('/restoration-adjustments', {
+    method: 'POST',
+    body: JSON.stringify({ voucher_id: voucherId, restoration_id: restorationId }),
+  })
+}
